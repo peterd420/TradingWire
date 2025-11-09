@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Trader News</title>
+    <!--
+      Daily Trader News
+
+      This simple site gathers fresh headlines from a handful of financial and technology
+      RSS feeds and displays them in discrete sections.  When the page loads it uses
+      JavaScript to retrieve each XML feed through the public allorigins proxy, parse
+      the items with the DOMParser API, and render the latest five entries in each
+      category.  Because the feeds are fetched live from the sources, the news
+      automatically refreshes whenever someone opens or reloads the page.
+
+      The feeds selected here cover:
+      • Forex markets – Investing.com’s forex news feed offers up-to‑the‑minute
+        commentary on currency markets and breaking financial stories【362709811156633†L144-L149】.
+      • Commodities – Nasdaq’s commodities RSS feed states that it generates
+        updates related to commodities topics【934602027581611†L11-L17】.
+      • Artificial Intelligence – Wired provides a dedicated AI feed with the latest
+        news spanning machine learning, computer vision and more【289443166060627†L144-L152】.
+      • Technology – Nasdaq’s technology feed generates stories about the tech
+        sector【911126205995535†L11-L16】.
+      • Options trading – Nasdaq’s options feed publishes headlines on notable option
+        activity and other derivatives market developments【332460285037003†L13-L16】.
+
+      Each feed is fetched through the allorigins service to bypass cross‑origin
+      restrictions when running this page from a local filesystem.  If you host
+      this page on a server with your own backend you can remove that proxy and
+      fetch the feeds directly.
+    -->
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background: #f4f7fb;
+            color: #333;
+        }
+        header {
+            background: #2b3d52;
+            color: #fff;
+            padding: 20px 15px;
+            text-align: center;
+        }
+        header h1 {
+            margin: 0;
+            font-size: 1.8rem;
+        }
+        header p {
+            margin-top: 8px;
+            font-size: 0.95rem;
+            opacity: 0.9;
+        }
+        .section {
+            padding: 20px 15px;
+        }
+        .section h2 {
+            color: #2b3d52;
+            border-bottom: 2px solid #e1e6ed;
+            padding-bottom: 6px;
+            margin-bottom: 12px;
+        }
+        .news-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        .news-item {
+            margin-bottom: 10px;
+            line-height: 1.3;
+        }
+        .news-item a {
+            text-decoration: none;
+            color: #1a73e8;
+            font-weight: 600;
+        }
+        .news-item a:hover {
+            text-decoration: underline;
+        }
+        .news-item .date {
+            display: block;
+            font-size: 0.75rem;
+            color: #666;
+            margin-top: 2px;
+        }
+        footer {
+            background: #2b3d52;
+            color: #fff;
+            text-align: center;
+            padding: 15px;
+            font-size: 0.85rem;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Daily Trader News</h1>
+        <p>Up‑to‑date headlines for day traders covering forex, commodities, artificial intelligence, technology and options.</p>
+    </header>
+    <main>
+        <div class="section" id="forex-section">
+            <h2>Forex News</h2>
+            <ul class="news-list" id="forex-list">
+                <li>Loading…</li>
+            </ul>
+        </div>
+        <div class="section" id="commodities-section">
+            <h2>Commodities News</h2>
+            <ul class="news-list" id="commodities-list">
+                <li>Loading…</li>
+            </ul>
+        </div>
+        <div class="section" id="ai-section">
+            <h2>AI News</h2>
+            <ul class="news-list" id="ai-list">
+                <li>Loading…</li>
+            </ul>
+        </div>
+        <div class="section" id="tech-section">
+            <h2>Technology News</h2>
+            <ul class="news-list" id="tech-list">
+                <li>Loading…</li>
+            </ul>
+        </div>
+        <div class="section" id="options-section">
+            <h2>Options Trading News</h2>
+            <ul class="news-list" id="options-list">
+                <li>Loading…</li>
+            </ul>
+        </div>
+    </main>
+    <footer>
+        <span>Last updated: <span id="last-updated">—</span></span>
+    </footer>
+    <script>
+        // Mapping between logical feed names and the HTML element IDs where
+        // items should be injected.  If you want to add more categories
+        // simply extend these objects.
+        const feedUrls = {
+            forex: 'https://www.investing.com/rss/news_1.rss',
+            commodities: 'https://www.nasdaq.com/feed/rssoutbound',
+            ai: 'https://www.wired.com/feed/tag/ai/latest/rss',
+            tech: 'https://www.nasdaq.com/feed/rssoutbound',
+            options: 'https://www.nasdaq.com/feed/rssoutbound'
+        };
+        const feedTargets = {
+            forex: 'forex-list',
+            commodities: 'commodities-list',
+            ai: 'ai-list',
+            tech: 'tech-list',
+            options: 'options-list'
+        };
+
+        /**
+         * Fetch and display a single RSS feed.
+         *
+         * @param {string} feedKey Key into the feedUrls/feedTargets maps.
+         * @param {string} filterCategory If provided, only items whose category
+         *                                includes this substring (case insensitive)
+         *                                will be displayed.
+         */
+        function fetchFeed(feedKey, filterCategory) {
+            const feedUrl = feedUrls[feedKey];
+            const targetId = feedTargets[feedKey];
+            const listEl = document.getElementById(targetId);
+            // Use the allorigins proxy to avoid CORS issues when reading remote RSS feeds
+            const proxyUrl = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(feedUrl);
+            fetch(proxyUrl)
+                .then(response => {
+                    if (!response.ok) throw new Error('Network response was not ok');
+                    return response.text();
+                })
+                .then(str => {
+                    const parser = new DOMParser();
+                    const xml = parser.parseFromString(str, 'application/xml');
+                    const items = xml.querySelectorAll('item');
+                    listEl.innerHTML = '';
+                    let displayed = 0;
+                    items.forEach(item => {
+                        if (displayed >= 5) return;
+                        const titleNode = item.querySelector('title');
+                        const linkNode = item.querySelector('link');
+                        const dateNode = item.querySelector('pubDate');
+                        const categoryNodes = item.querySelectorAll('category');
+                        // Category filtering when using the same base feed for multiple sections
+                        if (filterCategory) {
+                            let match = false;
+                            categoryNodes.forEach(cat => {
+                                if (cat.textContent.toLowerCase().includes(filterCategory.toLowerCase())) {
+                                    match = true;
+                                }
+                            });
+                            if (!match) {
+                                return;
+                            }
+                        }
+                        const title = titleNode ? titleNode.textContent.trim() : 'No title';
+                        const link = linkNode ? linkNode.textContent.trim() : '#';
+                        const pubDate = dateNode ? dateNode.textContent.trim() : '';
+                        const li = document.createElement('li');
+                        li.className = 'news-item';
+                        const a = document.createElement('a');
+                        a.href = link;
+                        a.textContent = title;
+                        a.target = '_blank';
+                        const dateSpan = document.createElement('span');
+                        dateSpan.className = 'date';
+                        dateSpan.textContent = pubDate;
+                        li.appendChild(a);
+                        if (pubDate) li.appendChild(dateSpan);
+                        listEl.appendChild(li);
+                        displayed++;
+                    });
+                    if (displayed === 0) {
+                        listEl.innerHTML = '<li class="news-item">No recent items found.</li>';
+                    }
+                })
+                .catch(err => {
+                    console.error('Error loading feed', feedKey, err);
+                    listEl.innerHTML = '<li class="news-item">Error loading feed.</li>';
+                });
+        }
+
+        /**
+         * Initiate fetching of all feeds.  The order here determines the order
+         * in which categories are updated; it has no effect on display order
+         * because each section is independent.
+         */
+        function loadFeeds() {
+            fetchFeed('forex');
+            // Filter commodity items from Nasdaq feed
+            fetchFeed('commodities', 'commodities');
+            fetchFeed('ai');
+            // Filter technology items from Nasdaq feed
+            fetchFeed('tech', 'technology');
+            // Filter options items from Nasdaq feed
+            fetchFeed('options', 'options');
+            document.getElementById('last-updated').textContent = new Date().toLocaleString();
+        }
+
+        // Kick off feed loading after the DOM has finished building
+        document.addEventListener('DOMContentLoaded', loadFeeds);
+    </script>
+</body>
+</html>
